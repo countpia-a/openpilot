@@ -1,0 +1,33 @@
+name: carrot-sidevision sync
+on:
+  schedule: [{cron: '17 */3 * * *'}]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: carrot-sidevision-sync
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: carrot-sidevision
+          fetch-depth: 0
+          filter: blob:none
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+      - run: |
+          git config user.name sync
+          git config user.email sync@users.noreply.github.com
+          git fetch https://github.com/ajouatom/openpilot.git carrot-wip
+          # Jetson host·모델이 바뀌면 사람이 확인할 때까지 보류
+          git diff --quiet HEAD...FETCH_HEAD -- \
+            openpilot/selfdrive/modeld/jetlink/host_release.json \
+            openpilot/selfdrive/modeld/jetlink/jetson_model.json \
+            openpilot/selfdrive/modeld/model_catalog \
+            openpilot/common/big_model_catalog.py \
+            || { echo '::error::Jetson host/모델 변경. 수동 확인 필요'; exit 1; }
+          git merge --no-edit FETCH_HEAD
+          python3 openpilot/selfdrive/carrot/server/tests/test_sidevision_review.py
+          python3 openpilot/selfdrive/carrot/server/tests/test_sidevision_shadow.py
+          git push origin carrot-sidevision
