@@ -6,8 +6,8 @@ from openpilot.selfdrive.navigation.noo_status import NooStatusWriter, classify,
 
 NAV_MODEL = SimpleNamespace(views={'nav_map': None, 'navigation': None})
 PLAIN_MODEL = SimpleNamespace(views={'desire': None})
-MAP = np.zeros((256, 256), np.uint8)
-CMD = np.zeros(47, np.float32)
+MAP = np.ones((256, 256), np.uint8)
+CMD = np.ones(47, np.float32)
 
 
 def test_classify_states():
@@ -16,6 +16,10 @@ def test_classify_states():
   assert classify(NAV_MODEL, {}) == 'standby'
   assert classify(NAV_MODEL, {'navigation': CMD}) == 'partial'
   assert classify(NAV_MODEL, {'nav_map': MAP, 'navigation': CMD}) == 'active'
+
+  # Tmap safe-driving without a route: black map and empty command are not NOO.
+  assert classify(NAV_MODEL, {'nav_map': MAP * 0, 'navigation': CMD * 0}) == 'standby'
+  assert classify(NAV_MODEL, {'nav_map': MAP * 0, 'navigation': CMD}) == 'partial'
 
 
 def test_writer_round_trip_and_staleness(tmp_path):

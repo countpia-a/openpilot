@@ -5,14 +5,16 @@ high-visibility badge. The record only reflects inputs fed to the model this
 frame. It says nothing about driving quality.
 
 States
-  active   route map image and route guidance are both fed to the model
-  partial  route guidance is fed, but the map image is missing or stale
+  active   a drawn (non-black) route map is fed to the model
+  partial  a turn command is fed, but there is no route map
   standby  the model accepts NOO inputs, but no valid route is present
   (absent) the model has no nav inputs, so the UI shows nothing
 """
 import json
 import os
 import time
+
+import numpy as np
 
 STATUS_PATH = '/dev/shm/carrot-noo.json'
 STALE_SECONDS = 1.5
@@ -24,9 +26,10 @@ def classify(model, nav_inputs) -> str | None:
   views = getattr(model, 'views', None) or {}
   if 'nav_map' not in views:
     return None
-  if 'nav_map' in nav_inputs and 'navigation' in nav_inputs:
+  # mapsd sends a black image and the tracker an all-zero command when there is no route.
+  if np.any(nav_inputs.get('nav_map', 0)):
     return 'active'
-  if 'navigation' in nav_inputs or 'nav_map' in nav_inputs:
+  if np.any(nav_inputs.get('navigation', 0)):
     return 'partial'
   return 'standby'
 

@@ -9,7 +9,7 @@ def test_flicker_does_not_change_display_or_restart_banner():
   noo_badge.reset()
   assert observe(1., 'active') == 'active'
   banner = noo_badge._banner
-  assert banner[0] == 'NOO ??'
+  assert banner[0] == 'NOO 시작'
   assert observe(2., 'partial') == 'active'
   assert observe(3., 'active') == 'active'
   assert observe(4., 'standby') == 'active'
