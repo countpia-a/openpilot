@@ -32,6 +32,7 @@ from openpilot.selfdrive.modeld.camera_sync import FrameMeta
 from openpilot.selfdrive.modeld.camera_gap import CameraGapTrace
 from openpilot.selfdrive.modeld.constants import ModelConstants, Plan
 from openpilot.selfdrive.navigation.map_client import MapInput
+from openpilot.selfdrive.navigation.noo_status import NooStatusWriter
 from openpilot.selfdrive.modeld.signal_shadow import ShadowClient
 from openpilot.selfdrive.modeld.helpers import (get_tg_input_devices, load_oob, modeld_pkl_path,
                                                 refresh_usbgpu_device_cache, select_vision_streams, usbgpu_compiled_path,
@@ -426,6 +427,7 @@ def main(demo=False):
                                    any(cfg.safetyParam & HyundaiSafetyFlags.CANFD_BLINKER_KICK for cfg in CP.safetyConfigs))
   boundary_observer = BoundaryObserver(cloudlog.event) if DH.boundary_indicator_supported else None
   nav_input = MapInput()
+  noo_status = NooStatusWriter()
 
 
   frame = 0
@@ -515,7 +517,9 @@ def main(demo=False):
       'action_t': np.array([lat_action_t, long_action_t], dtype=np.float32),
     }
 
-    inputs.update(nav_input.update(model, sm, v_ego))
+    nav_inputs = nav_input.update(model, sm, v_ego)
+    noo_status.update(model, nav_inputs)
+    inputs.update(nav_inputs)
 
     inference_started = time.monotonic()
     mt1 = time.perf_counter()

@@ -7,6 +7,7 @@ from openpilot.selfdrive.ui.mici.onroad.augmented_road_view import AugmentedRoad
 from openpilot.selfdrive.ui.mici.onroad import SIDE_PANEL_WIDTH
 from openpilot.selfdrive.ui.ui_state import device, ui_state
 from openpilot.selfdrive.ui.b1_badge import draw as draw_b1_badge
+from openpilot.selfdrive.ui.noo_badge import draw as draw_noo_badge
 from openpilot.selfdrive.ui.widgets.carrot_web_dialog import CarrotWebDialog
 from openpilot.selfdrive.ui.mici.layouts.onboarding import OnboardingWindow
 from openpilot.system.ui.widgets import Widget
@@ -144,6 +145,8 @@ class MiciMainLayout(Scroller):
     # The runtime badge occupies y=12..48 in the HUD content area. Keep the
     # S3 link on a second row, aligned with it and clear of the side panel.
     draw_b1_badge(self._rect, top=52, right_margin=SIDE_PANEL_WIDTH + 24)
+    # NOO sits on a third row under the runtime and S3 badges.
+    draw_noo_badge(self._rect, onroad=ui_state.started, top=92, right_margin=SIDE_PANEL_WIDTH + 24)
 
     self._handle_carrot_record_cmd(ui_state.sm)
 
