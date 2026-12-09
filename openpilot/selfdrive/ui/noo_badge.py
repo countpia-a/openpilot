@@ -3,13 +3,14 @@
 - active : solid cyan pill "NOO 작동중" with a pulsing outline
 - partial: amber outline "NOO 안내만" (guidance without the route map)
 - standby: dim outline "NOO 대기" (N16 loaded, no valid route)
-A centred banner flashes for a few seconds when NOO starts or stops, so the
+A centred banner flashes for a few seconds when NOO starts, so the
 change is noticed without looking for the badge.
 """
 import math
 import time
 
 from openpilot.selfdrive.navigation.noo_status import read_status
+from openpilot.selfdrive.ui.b1_badge import badge_size
 
 LABELS = {
   'active': 'NOO 작동중',
@@ -20,39 +21,50 @@ ACTIVE_RGB = (0, 214, 255)
 PARTIAL_RGB = (255, 184, 48)
 STANDBY_RGB = (150, 158, 168)
 BANNER_SECONDS = 3.
-
+BANNER_COOLDOWN = 60.
+STATE_HOLD = 2.
 POLL_INTERVAL = .25
 _next = 0.
 _state = None
-_shown = None          # last state used for start/stop detection
-_banner = None         # (text, rgb, started_at)
+_pending = None  # (new state, first observed time)
+_banner = None
+_last_banner_at = -math.inf
 
 
 def poll(now: float, reader=read_status):
-  """Refresh the cached state and queue a banner on NOO start/stop."""
-  global _next, _state, _shown, _banner
+  """Refresh the displayed state and queue a banner on activation."""
+  global _next, _state, _pending, _banner, _last_banner_at
   if now < _next:
     return _state
   _next = now + POLL_INTERVAL
-  _state = reader(now)
-  was_active, is_active = _shown == 'active', _state == 'active'
-  if is_active and not was_active:
-    _banner = ('NOO 시작', ACTIVE_RGB, now)
-  elif was_active and not is_active:
-    _banner = ('NOO 해제', PARTIAL_RGB, now)
-  _shown = _state
+  observed = reader(now)
+  if observed == _state:
+    _pending = None
+  elif observed == 'active':
+    _state = observed
+    _pending = None
+    if now - _last_banner_at >= BANNER_COOLDOWN:
+      _banner = ('NOO ??', ACTIVE_RGB, now)
+      _last_banner_at = now
+  elif _pending is None or observed != _pending[0]:
+    _pending = (observed, now)
+  elif now - _pending[1] >= STATE_HOLD:
+    _state = observed
+    _pending = None
   return _state
 
 
-def reset():
-  global _next, _state, _shown, _banner
-  _next, _state, _shown, _banner = 0., None, None, None
+def reset(*, preserve_cooldown=False):
+  global _next, _state, _pending, _banner, _last_banner_at
+  _next, _state, _pending, _banner = 0., None, None, None
+  if not preserve_cooldown:
+    _last_banner_at = -math.inf
 
 
 def draw(rect, *, onroad: bool, top: float | None = None, right_margin: float | None = None):
   now = time.monotonic()
   if not onroad:
-    reset()
+    reset(preserve_cooldown=True)
     return
   state = poll(now)
   if state is None and _banner is None:
@@ -65,24 +77,23 @@ def draw(rect, *, onroad: bool, top: float | None = None, right_margin: float | 
   big = rect.width >= 1200
 
   if state is not None:
-    size = (34 if big else 28) if state == 'active' else (24 if big else 20)
+    size, h = badge_size(rect)
     text = LABELS[state]
     text_w = measure_text_cached(font, text, size).x
-    pad_x, pad_y = size * .6, size * .3
-    w, h = text_w + pad_x * 2, size + pad_y * 2
+    pad_x, pad_y = size * .6, size * .24
+    w = text_w + pad_x * 2
     x = rect.x + rect.width - (24 if right_margin is None else right_margin) - w
     y = rect.y + (92 if top is None else top)
     box = rl.Rectangle(x, y, w, h)
     if state == 'active':
       pulse = .5 + .5 * math.sin(now * 2 * math.pi)  # 1 Hz
-      glow = rl.Rectangle(x - 5, y - 5, w + 10, h + 10)
-      rl.draw_rectangle_rounded_lines_ex(glow, .6, 10, 4, rl.Color(*ACTIVE_RGB, int(90 + 140 * pulse)))
-      rl.draw_rectangle_rounded(box, .6, 10, rl.Color(*ACTIVE_RGB, 240))
+      rl.draw_rectangle_rounded(box, .7, 8, rl.Color(*ACTIVE_RGB, 240))
+      rl.draw_rectangle_rounded_lines_ex(box, .7, 8, 2, rl.Color(255, 255, 255, int(90 + 140 * pulse)))
       rl.draw_text_ex(font, text, rl.Vector2(x + pad_x, y + pad_y), size, 0, rl.Color(0, 0, 0, 255))
     else:
       rgb = PARTIAL_RGB if state == 'partial' else STANDBY_RGB
-      rl.draw_rectangle_rounded(box, .6, 10, rl.Color(0, 0, 0, 160))
-      rl.draw_rectangle_rounded_lines_ex(box, .6, 10, 2, rl.Color(*rgb, 230))
+      rl.draw_rectangle_rounded(box, .7, 8, rl.Color(0, 0, 0, 160))
+      rl.draw_rectangle_rounded_lines_ex(box, .7, 8, 2, rl.Color(*rgb, 230))
       rl.draw_text_ex(font, text, rl.Vector2(x + pad_x, y + pad_y), size, 0, rl.Color(*rgb, 255))
 
   _draw_banner(rl, font, rect, now, big, measure_text_cached)

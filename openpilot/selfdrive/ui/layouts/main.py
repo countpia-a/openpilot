@@ -108,9 +108,11 @@ class MainLayout(Widget):
       )
     self._render_main_content()
     if self._current_mode in (MainState.HOME, MainState.ONROAD):
-      draw_b1_badge(self._content_rect if self._sidebar.is_visible else self._rect)
+      draw_b1_badge(self._content_rect if self._sidebar.is_visible else self._rect,
+                    top=74 if self._current_mode == MainState.ONROAD else None,
+                    right_margin=24 if self._current_mode == MainState.ONROAD else None)
     draw_noo_badge(self._content_rect if self._sidebar.is_visible else self._rect,
-                   onroad=ui_state.started and self._current_mode == MainState.ONROAD)
+                   onroad=ui_state.started and self._current_mode == MainState.ONROAD, top=114)
     self._handle_carrot_record_cmd(ui_state.sm)
 
   def _setup_callbacks(self):

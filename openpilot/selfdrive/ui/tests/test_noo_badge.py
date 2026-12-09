@@ -1,25 +1,43 @@
 from openpilot.selfdrive.ui import noo_badge
 
 
-def run(states):
+def observe(now, state):
+  return noo_badge.poll(now, reader=lambda _now: state)
+
+
+def test_flicker_does_not_change_display_or_restart_banner():
   noo_badge.reset()
-  seq = iter(states)
-  banners = []
-  for i in range(len(states)):
-    noo_badge.poll(i * 1., reader=lambda _now: next(seq))
-    banners.append(noo_badge._banner[0] if noo_badge._banner else None)
-  return banners
+  assert observe(1., 'active') == 'active'
+  banner = noo_badge._banner
+  assert banner[0] == 'NOO ??'
+  assert observe(2., 'partial') == 'active'
+  assert observe(3., 'active') == 'active'
+  assert observe(4., 'standby') == 'active'
+  assert observe(5.75, 'standby') == 'active'
+  assert observe(6., 'standby') == 'standby'
+  assert noo_badge._banner == banner  # no stop banner
 
 
-def test_banner_on_start_and_stop():
-  banners = run(['standby', 'active', 'active', 'partial'])
-  assert banners[0] is None
-  assert banners[1] == 'NOO 시작'
-  assert banners[3] == 'NOO 해제'
+def test_candidate_change_restarts_hold_even_for_missing_status():
+  noo_badge.reset()
+  assert observe(1., 'partial') is None
+  assert observe(3., 'partial') == 'partial'
+  assert observe(4., 'active') == 'active'
+  assert observe(5., 'standby') == 'active'
+  assert observe(6., None) == 'active'
+  assert observe(7.75, None) == 'active'
+  assert observe(8., None) is None
 
 
-def test_no_banner_without_activation():
-  assert run(['standby', 'partial', None, 'standby']) == [None] * 4
+def test_start_banner_cooldown_survives_offroad_and_allows_exact_boundary():
+  noo_badge.reset()
+  assert observe(1., 'active') == 'active'
+  noo_badge.draw(None, onroad=False)
+  assert observe(60.75, 'active') == 'active'
+  assert noo_badge._banner is None
+  noo_badge.draw(None, onroad=False)
+  assert observe(61., 'active') == 'active'
+  assert noo_badge._banner[2] == 61.
 
 
 def test_poll_is_throttled():
