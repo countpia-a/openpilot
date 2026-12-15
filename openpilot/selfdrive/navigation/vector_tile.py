@@ -3,7 +3,11 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from openpilot.common.visuals import native_visuals
 from openpilot.selfdrive.navigation.pmtiles import read_varint
+
+_native = native_visuals("map")
+_decode = getattr(_native, "decode_roads", None)
 
 
 @dataclass
@@ -92,6 +96,12 @@ def decode_lines(commands: list[int]) -> list[np.ndarray]:
 
 
 def decode_roads(data: bytes) -> list[Road]:
+  if _decode is not None and (packed := _decode(data)) is not None:
+    return [Road(np.frombuffer(raw, dtype='<f8').reshape(-1, 2).copy(), *rest) for raw, *rest in packed]
+  return decode_roads_python(data)
+
+
+def decode_roads_python(data: bytes) -> list[Road]:
   roads = []
   for number, wire, layer in fields(data):
     if number != 3 or wire != 2:

@@ -2,6 +2,7 @@
 use pyo3::prelude::*;
 
 mod cluster;
+mod roads;
 mod ui;
 mod web;
 
@@ -11,5 +12,6 @@ fn _carrot_visuals(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(ui::sample_path, m)?)?;
     m.add_function(wrap_pyfunction!(ui::lane_dashes, m)?)?;
     m.add_function(wrap_pyfunction!(web::json_bytes, m)?)?;
+    m.add_function(wrap_pyfunction!(roads::decode_roads, m)?)?;
     cluster::register(m)
 }
