@@ -5,6 +5,7 @@ import os
 from aiohttp import web
 
 from ..config import PARAMS_BACKUP_PATH
+from ..services.json_response import read_response
 from ..services.param_changes import (
   append_param_change,
   count_changes_since,
@@ -68,7 +69,7 @@ async def api_params_bulk(request: web.Request) -> web.Response:
   # GitPullTime and hardware values like DeviceType -- which change on every
   # read -- never appear in the change history.
   observe_param_values(values, allowed=set(by_name))
-  return web.json_response({"ok": True, "values": values})
+  return read_response({"ok": True, "values": values})
 
 
 async def api_param_set(request: web.Request) -> web.Response:
