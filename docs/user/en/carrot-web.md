@@ -105,6 +105,15 @@ The Settings page is divided into `Device` and `carrotpilot` tabs.
 
 See [Understanding Settings](settings.md) for ranges, units, and a safe tuning order.
 
+### Carrot Vision NOO badge
+
+Carrot Vision shows the same NOO badge as the C3/C4 screen next to the CPU
+temperature in the lower left. Green **NOO 작동중** means the route map reaches
+the driving model, white **NOO 대기** means no destination, and orange
+**NOO 안내만** or **NOO 지도없음** means guidance is running but the route map
+is not reaching the model (a navigation app without a route line, no tiles or
+GPS). It is hidden for models without NOO and during replay.
+
 ## Tools page
 
 Tools contains management actions that can immediately change device or repository state.

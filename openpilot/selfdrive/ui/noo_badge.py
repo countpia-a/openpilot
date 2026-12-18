@@ -1,39 +1,51 @@
-"""High-visibility NOO indicator for the C3 and C4 driving screens.
+"""NOO indicator for the C3 and C4 driving screens.
 
-- active : solid cyan pill "NOO 작동중" with a pulsing outline
-- partial: amber outline "NOO 안내만" (guidance without the route map)
-- standby: dim outline "NOO 대기" (N16 loaded, no valid route)
-A centred banner flashes for a few seconds when NOO starts, so the
-change is noticed without looking for the badge.
+The state comes from what modeld actually fed the model (noo_status). Colours
+follow the Carrot Vision web badge so a glance tells the story:
+- active : green fill        "NOO 작동중"   route map reaches the model
+- standby: white text        "NOO 대기"     model ready, no destination
+- partial: orange text       "NOO 안내만"   turn command without the route map
+- no_map : orange text       "NOO 지도없음" navigation is guiding but no map reaches the model
+No banner and no pulse while driving. A change away from the shown state must
+hold for STATE_HOLD seconds, so short dropouts do not blink the badge.
 """
-import math
 import time
 
-from openpilot.selfdrive.navigation.noo_status import read_status
+from openpilot.selfdrive.navigation.noo_status import display_state, read_status
 from openpilot.selfdrive.ui.b1_badge import badge_size
 
 LABELS = {
   'active': 'NOO 작동중',
-  'partial': 'NOO 안내만',
   'standby': 'NOO 대기',
+  'partial': 'NOO 안내만',
+  'no_map': 'NOO 지도없음',
 }
-ACTIVE_RGB = (0, 214, 255)
-PARTIAL_RGB = (255, 184, 48)
-STANDBY_RGB = (150, 158, 168)
-BANNER_SECONDS = 3.
-BANNER_COOLDOWN = 60.
+GREEN_RGB = (0, 200, 70)
+WHITE_RGB = (235, 235, 235)
+ORANGE_RGB = (255, 165, 0)
 STATE_HOLD = 2.
 POLL_INTERVAL = .25
 _next = 0.
 _state = None
 _pending = None  # (new state, first observed time)
-_banner = None
-_last_banner_at = -math.inf
 
 
-def poll(now: float, reader=read_status):
-  """Refresh the displayed state and queue a banner on activation."""
-  global _next, _state, _pending, _banner, _last_banner_at
+def guided_now() -> bool:
+  """True while the navigation app is guiding to a destination."""
+  try:
+    from openpilot.selfdrive.ui.ui_state import ui_state
+    return int(ui_state.sm['carrotMan'].nGoPosDist) > 0
+  except Exception:
+    return False
+
+
+def observe(now: float) -> str | None:
+  return display_state(read_status(now), guided_now())
+
+
+def poll(now: float, reader=observe):
+  """Refresh the displayed state. Turning green is immediate; any other change must hold."""
+  global _next, _state, _pending
   if now < _next:
     return _state
   _next = now + POLL_INTERVAL
@@ -43,9 +55,6 @@ def poll(now: float, reader=read_status):
   elif observed == 'active':
     _state = observed
     _pending = None
-    if now - _last_banner_at >= BANNER_COOLDOWN:
-      _banner = ('NOO 시작', ACTIVE_RGB, now)
-      _last_banner_at = now
   elif _pending is None or observed != _pending[0]:
     _pending = (observed, now)
   elif now - _pending[1] >= STATE_HOLD:
@@ -54,66 +63,37 @@ def poll(now: float, reader=read_status):
   return _state
 
 
-def reset(*, preserve_cooldown=False):
-  global _next, _state, _pending, _banner, _last_banner_at
-  _next, _state, _pending, _banner = 0., None, None, None
-  if not preserve_cooldown:
-    _last_banner_at = -math.inf
+def reset():
+  global _next, _state, _pending
+  _next, _state, _pending = 0., None, None
 
 
 def draw(rect, *, onroad: bool, top: float | None = None, right_margin: float | None = None):
-  now = time.monotonic()
   if not onroad:
-    reset(preserve_cooldown=True)
+    reset()
     return
-  state = poll(now)
-  if state is None and _banner is None:
+  state = poll(time.monotonic())
+  if state is None:
     return
 
   import pyray as rl
   from openpilot.system.ui.lib.application import FontWeight, gui_app
   from openpilot.system.ui.lib.text_measure import measure_text_cached
   font = gui_app.font(FontWeight.DISPLAY)
-  big = rect.width >= 1200
 
-  if state is not None:
-    size, h = badge_size(rect)
-    text = LABELS[state]
-    text_w = measure_text_cached(font, text, size).x
-    pad_x, pad_y = size * .6, size * .24
-    w = text_w + pad_x * 2
-    x = rect.x + rect.width - (24 if right_margin is None else right_margin) - w
-    y = rect.y + (92 if top is None else top)
-    box = rl.Rectangle(x, y, w, h)
-    if state == 'active':
-      pulse = .5 + .5 * math.sin(now * 2 * math.pi)  # 1 Hz
-      rl.draw_rectangle_rounded(box, .7, 8, rl.Color(*ACTIVE_RGB, 240))
-      rl.draw_rectangle_rounded_lines_ex(box, .7, 8, 2, rl.Color(255, 255, 255, int(90 + 140 * pulse)))
-      rl.draw_text_ex(font, text, rl.Vector2(x + pad_x, y + pad_y), size, 0, rl.Color(0, 0, 0, 255))
-    else:
-      rgb = PARTIAL_RGB if state == 'partial' else STANDBY_RGB
-      rl.draw_rectangle_rounded(box, .7, 8, rl.Color(0, 0, 0, 160))
-      rl.draw_rectangle_rounded_lines_ex(box, .7, 8, 2, rl.Color(*rgb, 230))
-      rl.draw_text_ex(font, text, rl.Vector2(x + pad_x, y + pad_y), size, 0, rl.Color(*rgb, 255))
-
-  _draw_banner(rl, font, rect, now, big, measure_text_cached)
-
-
-def _draw_banner(rl, font, rect, now, big, measure):
-  global _banner
-  if _banner is None:
-    return
-  text, rgb, started = _banner
-  age = now - started
-  if age >= BANNER_SECONDS:
-    _banner = None
-    return
-  alpha = 1. if age < BANNER_SECONDS - .6 else (BANNER_SECONDS - age) / .6
-  size = 64 if big else 48
-  text_w = measure(font, text, size).x
-  w, h = text_w + size * 1.4, size * 1.6
-  x = rect.x + (rect.width - w) / 2
-  y = rect.y + rect.height * .30
-  rl.draw_rectangle_rounded(rl.Rectangle(x, y, w, h), .5, 12, rl.Color(0, 0, 0, int(190 * alpha)))
-  rl.draw_rectangle_rounded_lines_ex(rl.Rectangle(x, y, w, h), .5, 12, 5, rl.Color(*rgb, int(255 * alpha)))
-  rl.draw_text_ex(font, text, rl.Vector2(x + size * .7, y + size * .3), size, 0, rl.Color(*rgb, int(255 * alpha)))
+  size, h = badge_size(rect)
+  text = LABELS[state]
+  text_w = measure_text_cached(font, text, size).x
+  pad_x, pad_y = size * .6, size * .24
+  w = text_w + pad_x * 2
+  x = rect.x + rect.width - (24 if right_margin is None else right_margin) - w
+  y = rect.y + (92 if top is None else top)
+  box = rl.Rectangle(x, y, w, h)
+  if state == 'active':
+    rl.draw_rectangle_rounded(box, .7, 8, rl.Color(*GREEN_RGB, 240))
+    rl.draw_text_ex(font, text, rl.Vector2(x + pad_x, y + pad_y), size, 0, rl.Color(0, 0, 0, 255))
+  else:
+    rgb = WHITE_RGB if state == 'standby' else ORANGE_RGB
+    rl.draw_rectangle_rounded(box, .7, 8, rl.Color(0, 0, 0, 170))
+    rl.draw_rectangle_rounded_lines_ex(box, .7, 8, 2, rl.Color(*rgb, 230))
+    rl.draw_text_ex(font, text, rl.Vector2(x + pad_x, y + pad_y), size, 0, rl.Color(*rgb, 255))

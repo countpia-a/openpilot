@@ -9,6 +9,10 @@ States
   partial  a turn command is fed, but there is no route map
   standby  the model accepts NOO inputs, but no valid route is present
   (absent) the model has no nav inputs, so the UI shows nothing
+
+display_state() adds the navigation app's guidance flag so a route that never
+reaches the model stands out (no_map). The C3/C4 badge and the Carrot Vision
+web badge share it.
 """
 import json
 import os
@@ -60,6 +64,16 @@ class NooStatusWriter:
       # Display only: never let the badge affect model execution.
       pass
     return state
+
+
+DISPLAY_STATES = ('active', 'partial', 'no_map', 'standby')
+
+
+def display_state(state: str | None, guided: bool) -> str | None:
+  """active=green, standby=white, partial/no_map=orange (guidance without the map)."""
+  if state == 'standby' and guided:
+    return 'no_map'
+  return state if state in STATES else None
 
 
 def read_status(now: float | None = None, path: str = STATUS_PATH) -> str | None:

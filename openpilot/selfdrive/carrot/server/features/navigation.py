@@ -12,6 +12,7 @@ from aiohttp import web
 from openpilot.common.params import Params
 from ..config import WEB_DIR
 from ..services.params import get_param_value, set_param_value
+from openpilot.selfdrive.navigation.noo_status import display_state, read_status
 from openpilot.selfdrive.navigation.preview import PREVIEW_PATH, WEB_DEMAND_PATH, preview_fresh, preview_reason
 
 MAX_RESPONSE = 1024 * 1024
@@ -114,6 +115,13 @@ async def preview(request):
   return web.FileResponse(PREVIEW_PATH, headers={'Cache-Control': 'no-store', 'X-Nav-Map-Status': preview_reason()})
 
 
+async def noo(request):
+  """Carrot Vision NOO badge: same state as the C3/C4 badge (what modeld fed the model)."""
+  guided = request.query.get('guided') == '1'
+  return web.json_response({'state': display_state(read_status(), guided)},
+                           headers={'Cache-Control': 'no-store'})
+
+
 def register(app):
   app[SEARCH_STATE] = SearchState()
   app.router.add_get('/navigation', page)
@@ -122,3 +130,4 @@ def register(app):
   app.router.add_post('/api/navigation/destination', set_destination)
   app.router.add_delete('/api/navigation/destination', clear_destination)
   app.router.add_get('/api/navigation/map.png', preview)
+  app.router.add_get('/api/navigation/noo', noo)
