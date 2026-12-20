@@ -1,0 +1,30 @@
+name: carrot-wip daily sync
+# 하루 한 번(03:17 KST) ajouatom/openpilot carrot-wip 을 이 저장소 carrot-wip 에 합친다 (주인 요청 2026-12-20).
+on:
+  schedule: [{cron: '17 18 * * *'}]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: carrot-wip-daily-sync
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: carrot-wip
+          fetch-depth: 0
+          filter: blob:none
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
+      - run: |
+          git config user.name sync
+          git config user.email sync@users.noreply.github.com
+          git fetch https://github.com/ajouatom/openpilot.git carrot-wip
+          # 원본과 겹치면 원본 것을 받는다 (우리 것은 이 파일 하나뿐).
+          if ! git merge --no-edit FETCH_HEAD; then
+            git diff --name-only --diff-filter=U | xargs git checkout --theirs --
+            git diff --name-only --diff-filter=U | xargs git add --
+            git commit --no-edit
+          fi
+          git push origin carrot-wip
