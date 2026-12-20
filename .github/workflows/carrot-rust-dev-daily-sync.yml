@@ -1,0 +1,50 @@
+name: carrot-rust-dev daily sync
+# 하루 한 번(03:27 KST) ajouatom/openpilot bin9208/carrot-rust-dev 의 새 커밋을 carrot-rust-dev 로 그대로 옮긴다 (주인 요청 2026-12-20).
+# - 커밋 번호를 원본과 같게 둔다 (fast-forward 만). 그래야 콤마가 미리 빌드한 파일(prebuilt)을 받는다.
+# - 운전자 모니터링(DM) 파일을 건드리는 커밋이 나오면 그 앞에서 멈추고 실패로 알린다. DM 은 주인이 보고 정한다.
+# - 미리 빌드한 파일이 있는 커밋까지만 옮긴다.
+on:
+  schedule: [{cron: '27 18 * * *'}]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: carrot-rust-dev-daily-sync
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PUSH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
+      DM: '^rust/crates/dmonitoring|^openpilot/selfdrive/monitoring/|dmonitoring|driver_monitor|/dm_[a-z_]+\.(rs|py|mjs|js)$'
+    steps:
+      - run: |
+          git init -q r && cd r
+          git config user.name sync
+          git config user.email sync@users.noreply.github.com
+          git remote add up https://github.com/ajouatom/openpilot.git
+          git remote add origin "https://x-access-token:${PUSH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --filter=blob:none origin carrot-rust-dev
+          git fetch -q --filter=blob:none up bin9208/carrot-rust-dev
+          ours=$(git rev-parse origin/carrot-rust-dev)
+          up=$(git rev-parse up/bin9208/carrot-rust-dev)
+          [ "$ours" = "$up" ] && { echo "새 커밋 없음"; exit 0; }
+          git merge-base --is-ancestor "$ours" "$up" || { echo "::error::원본이 되감겨서 그대로 이어 붙일 수 없음 (주인 확인 필요)"; exit 1; }
+          target=$ours; held=
+          for c in $(git rev-list --first-parent --reverse "$ours..$up"); do
+            dm=$(git diff --name-only "$c^1" "$c" | grep -v '^docs/' | grep -E "$DM" || true)
+            if [ -n "$dm" ]; then held=$c; break; fi
+            target=$c
+          done
+          while [ "$target" != "$ours" ] && ! gh release view "prebuilt-$target" -R bin9208/openpilot-rust > /dev/null 2>&1; do
+            target=$(git rev-parse "$target^1")
+          done
+          if [ "$target" != "$ours" ]; then
+            git push origin "$target:refs/heads/carrot-rust-dev"
+            echo "옮김: ${ours:0:9} -> ${target:0:9}"
+          fi
+          if [ -n "$held" ]; then
+            echo "::error::DM 변경에서 멈춤: ${held:0:9} $(git log -1 --format=%s "$held")"
+            git diff --name-only "$held^1" "$held" | grep -E "$DM"
+            exit 1
+          fi
