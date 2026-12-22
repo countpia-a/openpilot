@@ -1,6 +1,10 @@
-# Parallax V4.2.5 for Carrot Cruise
+# Parallax V4.2.11 for Carrot Cruise
 
-[Upstream V4.2.5](https://github.com/commaai/openpilot/commit/a99d824bb90015d99c4d56f3c48aa80b2e8188a2) keeps the V4.2.2 training recipe and base weights. The personal training data includes another 82 minutes of driving (9,897 additional rows from the original driver's trip). The vision ONNX, feature layout and control eligibility are unchanged. Update both devices together. The standard and NOO v8 packages require `carrot_parallax_v425_bsd` and `carrot_springbock_noo_v8_px425_bsd`, respectively. The 2,214 floats in the reply include 144 scene values. Watch for highway lane drift and failure to stop for pedestrians.
+[Upstream V4.2.11](https://github.com/commaai/openpilot/commit/2b6d516dbb4e008346a145502d7f9ee1bf0bc2f4) retains the V4.2.10 training method and adds recent drives and driver takeovers. Assisted driving is excluded from the personal dataset. The long-standstill rule applies only to personal training. US samples account for half of the fleet data in base training. The opt-in NOO study still evaluates V4.2.7 separately. The vision ONNX, feature layout and control eligibility are unchanged. Update both devices together. The standard and NOO v8 packages require `carrot_parallax_v4211_bsd` and `carrot_springbock_noo_v8_px4211_bsd`, respectively. The 2,214 floats in the reply include 144 scene values. Watch for highway lane drift and failure to stop for pedestrians.
+
+## Missing camera frames
+
+The [source frame fix](https://github.com/commaai/openpilot/commit/0417b2f2582d4ea9cbafdf45c918433bc19414ed) keeps the ID and timestamp of the most recent real input across a gap within the configured limit. A context that bridges two missing frames now uses the real frame before the gap for its history. Both Jetson hosts still bridge at most one missing frame. With two consecutive frames missing, they reset the context and warm up again. The model weights and USB format are unchanged.
 
 ## Historical V4.0.4 implementation notes
 
