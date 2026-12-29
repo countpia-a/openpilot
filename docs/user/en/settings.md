@@ -163,7 +163,8 @@ These 131 top-level settings (143 including detail and search-only entries) can 
 | Section | Parameters | Purpose |
 |---|---|---|
 | Startup | `AlwaysLateral`, `AutoEngage`, `DisableMinSteerSpeed` | Always-on lateral control, automatic engagement, and low-speed steering limits |
-| Driving > Tesla > Tesla Features | `TeslaAutoTurnSignals`, `TeslaCanTrafficStop`, `TeslaManualLaneSignals`, `TeslaModelDesireSignals`, `TeslaModelPathSignals`, `TeslaAutoSpeedLimit` | Six independent default-OFF switches; restart required |
+| Driving > Tesla > Tesla Features | `TeslaAutoTurnSignals`, `TeslaCanTrafficStop`, `TeslaManualLaneSignals`, `TeslaModelDesireSignals`, `TeslaModelPathSignals`, `TeslaAutoSpeedLimit`, `TeslaSpeedSync`, `TeslaDashSpeed`, `TeslaWheelHoldAction`, `TeslaStalkHoldAction`, `TeslaWheelLeftTap`, `TeslaWheelRightTap`, `TeslaWheelLeftHold`, `TeslaWheelRightHold`, `TeslaStalkHalfTap`, `TeslaStalkFullTap`, `TeslaBlindspotAlert`, `TeslaBlindspotMuteStopped` | [Tesla options](tesla.md), default off; restart required |
+| Vehicle > Device hardware | `JetlinkTransport` | Restart after selecting Auto (0), direct USB for Mac/Jetson (1), iOS cable (2) or Off (3). Environment and mode file override this. Direct USB skips NCM, not the HELLO timeout. |
 | Auto cruise | `AutoCruiseControl`, `AutoGasTokSpeed`, `AutoGasCancelSpeed`, `AutoGasSyncSpeed`, `CruiseOnDist` | Automatic cruise activation and accelerator-pedal behavior |
 
 - `AlwaysLateral` permits lateral control even when cruise is not engaged. Tesla's three-finger screen contact toggles it live instead of Experimental Mode; OFF does not disengage steering under active driving control. On supported Tesla vehicles it can also steer at true standstill in a forward-driving gear; moving below the minimum steering speed remains restricted. See [Tesla engagement](tesla.md#engagement-and-standstill).
@@ -294,15 +295,11 @@ Stock-navigation curve deceleration and junction acceleration assistance default
 | [Longitudinal tuning](cruise-gap.md#longitudinal-tuning) | `LongTuningKpV`, `LongTuningKiV`, `LongTuningKf`, `LongActuatorDelay` | Ray EV Comma Pedal applies saved gains; other Hyundai/Kia/Genesis fix/hide `100/0/100`; Toyota/Lexus fix/hide `0/0/100`; VW MEB, including ID.4, applies saved gains |
 | [Following gap](cruise-gap.md#following-gap) | `TFollowGap1` through `TFollowGap4`, `DynamicTFollowLC`, `SpeedTFFactor`, `TFollowDecelBoost` | Gap times, lane-change relief using selected leads, and deceleration margin (default 0%) |
 | [Following responsiveness](cruise-gap.md#lead-response) | `LeadAccelResponse`, `LeadAccelResponseTF1`–`LeadAccelResponseTF4` | Lead-start, acceleration and approach response at every following-distance level |
-| [Carrot cruise](cruise-gap.md#carrot-cruise) | `CruiseEcoControl`, `CruiseCoastingPercent`, `CarrotCruiseMode`, `CarrotResearchMode`, `ParallaxLaneAssist`, `CarrotCruiseDecel`, `CarrotCruiseAtcDecel` | Economy control, coasting margin with a fixed entry reference (default 0%: existing control), and cruise deceleration limits. Standard steering during lane changes or driver input in modes 2 and 3 |
+| [Carrot cruise](cruise-gap.md#carrot-cruise) | `CruiseEcoControl`, `CruiseCoastingPercent`, `CarrotCruiseMode`, `ParallaxLaneAssist`, `CarrotCruiseDecel`, `CarrotCruiseAtcDecel` | Economy control, coasting margin with a fixed entry reference (default 0%: existing control), and cruise deceleration limits. Standard steering during lane changes or driver input in modes 2 and 3 |
 
 [Carrot Cruise Mode](cruise-gap.md#carrot-cruise) 0 keeps standard control. In mode 3, set [LFA Button Mode](buttons-presets.md#button-modes) to 2, then tap and release LFA. Gray **Carrot** on comma four means standby. Engage regular cruise separately. With CarrotPilot controlling speed, the label turns green when Parallax assists, for example on approach to a signal stop or a guided turn.
 
-V4.2.25 highway lane centering requires eligible Parallax steering. Mode 1 and deceleration-only sections exclude it. Review the version and cautions in the [model dialog](carrot-web.md).
-
-**Steering research (Jetson)** is off by default. It supports left-hand-drive vehicles with comma four, a USB-connected Jetson running Springbock NOO v8, Carrot Cruise Mode 1–3 and logging enabled. While parked, open Carrot Web on the same trusted network, go to **Driving → Cruise & Gap → Carrot Cruise**, enable the option and restart both devices with internet access.
-
-During manual steering at 3.6–36 km/h, the study compares steering predictions without sending control commands or uploading results. While parked with ignition off and comma four still powered, use **Tools → Settings → Save steering summary** to download `carrot-steering.json`. It pools up to eight recent summaries. The study file contains counts and error totals, with no footage, audio, location or device ID. Turning the option off stops collection and retains prior summaries. Restart both devices to return to the standard package.
+V4.4.3 highway lane centering requires eligible Parallax steering. Mode 1 and deceleration-only sections exclude it. Review the version and cautions in the [model dialog](carrot-web.md).
 
 `MyDrivingMode` is `1` eco, `2` safe, `3` normal, or `4` high speed. High-speed mode ignores traffic-light control and increases acceleration tendency, so read its behavior before selecting it.
 
@@ -332,7 +329,7 @@ These settings describe the car, harness, and device hardware configuration. Do 
 
 | Group | Parameters | Purpose |
 |---|---|---|
-| Hyundai/Kia | `HyundaiCameraSCC`, `IsLdwsCar`, `HapticFeedbackWhenSpeedCamera` | SCC connection, LDWS behavior, and speed-event haptics |
+| Hyundai/Kia | `HyundaiCameraSCC`, `IsLdwsCar`, `HapticFeedbackWhenSpeedCamera`, `NaviLimitDisplay` | SCC connection, LDWS behavior, speed-event haptics, and the cluster AUTO green display |
 | CAN FD/HDA | `CanfdHDA2`, `HyundaiCanfdClusterDirectTx`, `CanfdDebug`, `HDPuse`, `CcncClusterDisplay`, `CcncTrafficBackground` | HDA2 selection, cluster direct send, lane-change auto blinker, CAN FD diagnostics, HDP, and CCNC cluster display options |
 | Radar | `EnableRadarTracks`, `RadarTrackFlip`, `EnableCornerRadar`, `CarrotRadarMode`, `CarrotRadarCutInSensitivity` | SCC radar, front-track orientation, corner radar, and Carrot Radar processing and cut-in sensitivity |
 | Driver monitoring | `DriverMonitoringEnabled` (search only), `DriverMonitoringMode`, `CarrotVisionEnabled`, `MuteDoor`, `MuteSeatbelt` | Driver monitoring and selected vehicle alerts |
@@ -341,6 +338,10 @@ These settings describe the car, harness, and device hardware configuration. Do 
 
 > [!CAUTION]
 > Incorrect `HyundaiCameraSCC`, `CanfdHDA2`, `EnableRadarTracks`, `CarrotRadarMode`, `CarrotRadarCutInSensitivity`, or `SpeedFromPCM` values can change vehicle identification, SCC, radar, or longitudinal behavior. Confirm the vehicle, model year, HDA generation, harness location, and whether stock ACC is retained.
+
+`NaviLimitDisplay` defaults to off. Restart after changing it. On compatible classic CAN Hyundai/Kia vehicles with camera SCC and openpilot longitudinal control, the option applies while the stock cluster shows `AUTO`. When the selected and displayed speeds match the stock navigation limit, both `AUTO` and the digits turn green. During camera slowdown, only `AUTO` turns green. Existing blinking and driver alerts remain active.
+
+The display requires a 4-byte `LFAHDA_MFC` and compatible 8-byte `SCC11` and `Navi_HU` messages. CAN-FD and mph clusters are excluded. The previous display returns when stock AUTO is off or data expires. Acceleration, braking and steering are unchanged.
 
 `CanfdHDA2`: Enable only for an HDA2 vehicle and harness. With `HyundaiCameraSCC=0`, the stock HDA2 SCC connection takes precedence over the vehicle's HDA1 CameraSCC default. An explicit CameraSCC wiring setting retains its selected connection. Confirm the vehicle and harness while parked, then restart after changing.
 
@@ -498,7 +499,9 @@ The Replay event timeline also identifies Carrot Navi connection and route-sessi
 Open Settings → Display → Brightness & View. The two choices work independently. Change them while parked and reboot the device.
 
 - The first boot with this update switches both **Onroad Graphics** and **Carrot Web Version** to Modern (`1`), even if you previously selected Legacy (`0`). This happens once. Subsequent reboots and updates preserve each setting independently.
-- **Onroad Graphics** (`CarrotUiRenderer`) defaults to Modern (`1`). Modern changes the layout of speed, lead distance, lanes, turn guidance and alerts. Home and Settings stay the same. The UI falls back to Legacy if Modern cannot start.
+- **Onroad Graphics** (`CarrotUiRenderer`) defaults to Modern (`1`). Modern changes the layout of speed, lead distance, lanes, turn guidance and alerts. Home and Settings stay the same.
+  - If Modern is selected and no matching library is available, the device builds one at startup. Downloading missing Rust tools takes about 100 MB and can delay startup.
+  - If the build fails, the device tries a compatible earlier version of Modern. The UI falls back to Legacy if Modern cannot start.
 - **Carrot Web Version** (`CarrotWebMode`) defaults to Modern (`1`) on the standard external web service on comma 3, 3X and 4. See [connection and recovery](carrot-web.md#web-version).
 
 Check the display, alerts and touch response while parked. To switch back, select `0` for the affected option and reboot.

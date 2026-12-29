@@ -172,6 +172,7 @@ class VCruiseCarrot:
   def __init__(self, CP):
     self.CP = CP
     self.bluetooth_commands = CommandReader('cruise')
+    self.tesla_sync = self.tesla_action = None
     self.assistant_speed = AssistantSpeed()
     self.assistant_speed_valid = False
     self.runtime_timing = {}
@@ -427,7 +428,7 @@ class VCruiseCarrot:
     buttons_start, buttons_cpu_start = time.monotonic_ns(), time.thread_time_ns()
     v_cruise_kph = self._update_cruise_buttons(CS, CC, self.v_cruise_kph)
     buttons_end, buttons_cpu_end = time.monotonic_ns(), time.thread_time_ns()
-    if self.assistant_speed.active:
+    if self.assistant_speed.active and self.assistant_speed.gap_watch is None:
       self._lat_enabled = previous_lat_enabled  # A speed request must not enable lateral control.
     pcm_speed = self.toyota_pcm_speed_sync.update(
       self.CP, self.speed_from_pcm, CS,
@@ -451,7 +452,7 @@ class VCruiseCarrot:
         self.v_cruise_kph = np.clip(v_cruise_kph, self._cruise_speed_min, self._cruise_speed_max)
         self.v_cruise_cluster_kph = self.v_cruise_kph
       else:
-        if self.speed_from_pcm == 1 or (self.speed_from_pcm == 3 and self.CP.brand == "toyota"):
+        if getattr(self, "tesla_sync", None) is not None or self.speed_from_pcm == 1 or (self.speed_from_pcm == 3 and self.CP.brand == "toyota"):
           # Toyota reports RES/SET through the PCM set speed, not buttonEvents.
           # Its dedicated mode must not retain an unrelated Carrot set speed.
           self.v_cruise_kph = CS.cruiseState.speed * CV.MS_TO_KPH
@@ -473,7 +474,7 @@ class VCruiseCarrot:
     self.enabled_last = CC.enabled
     finish_start, finish_cpu_start = time.monotonic_ns(), time.thread_time_ns()
     try:
-      self.assistant_speed.finish(self.v_cruise_kph, gap_current=lambda: self.params.get_int('LongitudinalPersonality') + 1)
+      self.assistant_speed.finish(self.v_cruise_kph)
     except (OSError, ValueError, TypeError):
       pass
     cruise_end, cruise_cpu_end = time.monotonic_ns(), time.thread_time_ns()
@@ -647,20 +648,18 @@ class VCruiseCarrot:
     return v_cruise_kph, button_type, long_pressed
 
   def _read_assistant_speed(self, CS, CC, v_cruise_kph, remote):
-    if getattr(self, 'assistant_speed', None) is None:
+    if getattr(self, 'assistant_speed', None) is None or not self.assistant_speed.pending:
       return None
     try:
       minimum = max(self._cruise_speed_min, 30 if self.CP.pcmCruise else self._cruise_speed_min)
       allowed = (self.assistant_speed_valid and CS.canValid and CC.enabled and getattr(CC, 'longActive', False) and
                  self.CP.openpilotLongitudinalControl and CS.cruiseState.available and CS.gearShifter == GearShifter.drive and
                  not (CS.brakePressed or CS.gasPressed or CS.buttonEvents or remote or self.button_cnt or self._hold_interlock_active) and
+                 getattr(self, "tesla_sync", None) is None and
                  self._soft_hold_active == 0 and minimum <= v_cruise_kph <= self._cruise_speed_max and
                  not (self.CP.pcmCruise and (self.speed_from_pcm == 1 or (self.speed_from_pcm == 3 and self.CP.brand == 'toyota'))) and
                  self.carrot_cmd_index_last == self.carrot_cmd_index)
-      voice_speed = self.assistant_speed.read(allowed=allowed, current=v_cruise_kph, minimum=minimum, maximum=self._cruise_speed_max,
-                                             gap_state=lambda: (self.params.get_int('LongitudinalPersonality') + 1,
-                                               cruise_gap_levels(self.params.get_int('CruiseGapLevels'), self.params.get_int('LongitudinalPersonalityMax'))))
-      return voice_speed
+      return self.assistant_speed.read(allowed=allowed, current=v_cruise_kph, minimum=minimum, maximum=self._cruise_speed_max)
     except (OSError, ValueError, TypeError):
       return None
 
@@ -671,6 +670,16 @@ class VCruiseCarrot:
     bluetooth_end, bluetooth_cpu_end = time.monotonic_ns(), time.thread_time_ns()
     if getattr(self.bluetooth_commands, 'is_repeat', False) and not CC.enabled:
       remote = None  # Holding a remote must never re-engage after disengagement.
+    if getattr(self, "tesla_action", None):
+      remote = remote or self.tesla_action
+      self.tesla_action = None
+    if getattr(self, "tesla_sync", None) is not None and remote in ("accelCruise", "decelCruise", "accelCruiseLong", "decelCruiseLong"):
+      if CC.enabled and CC.longActive and self.assistant_speed_valid and CS.cruiseState.enabled:
+        self.tesla_sync.submit(remote, time.clock_gettime_ns(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC)),
+                               self.is_metric, max(30, self._cruise_speed_min), self._cruise_speed_max)
+      else:
+        self.tesla_sync.report("longitudinal inactive/invalid", time.clock_gettime_ns(getattr(time, "CLOCK_BOOTTIME", time.CLOCK_MONOTONIC)))
+      remote = None
     voice_speed = self._read_assistant_speed(CS, CC, v_cruise_kph, remote)
     assistant_end, assistant_cpu_end = time.monotonic_ns(), time.thread_time_ns()
     self.command_timing = {
