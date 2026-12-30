@@ -23,7 +23,7 @@ def hook(updater, add):
   clean = ''.join(l for l in text.splitlines(True) if not l.endswith('# my-hud\n'))
   if add:
     if clean.count(MAIN) != 1:
-      raise SystemExit('The updater looks different; nothing was changed.')
+      raise SystemExit('젯슨 업데이트 프로그램 모양이 다릅니다. 화면은 그대로입니다.')
     clean = clean.replace(MAIN, MAIN + LINE)
   if clean != text:
     temporary = updater.with_suffix('.my-hud')
@@ -49,17 +49,17 @@ def look(root=ROOT):
   other = [n for n, sha in base.items() if not (root / 'current' / n).is_file() or hashlib.sha256((root / 'current' / n).read_bytes()).hexdigest() != sha]
   print('release  ', commit, '\nprotected', Path('/etc/carrot-jetlink-protected.json').exists(), '\nfree MB  ', free,
         '\nHUD user ', user, '\nHUD start', start, '\nfiles that differ', other or 'none')
-  for bad, why in ((not user, 'no HUD service'), ('/opt/carrot-jetlink/' not in start or ('hud.py' not in start and 'my-hud' not in start), 'the HUD service starts something else'),
-                   (free < 500, 'too little space'), (other, 'made for another release')):
+  for bad, why in ((not user, '외부 HUD 서비스가 없습니다'), ('/opt/carrot-jetlink/' not in start or ('hud.py' not in start and 'my-hud' not in start), '외부 HUD 가 다른 프로그램을 켜고 있습니다'),
+                   (free < 500, '젯슨에 남은 자리가 모자랍니다'), (other, '젯슨 프로그램 판이 달라서 아직 쓸 수 없습니다')):
     if bad:
-      raise SystemExit('STOP: ' + why + '. Nothing was changed.')
+      raise SystemExit('멈춤: ' + why + '. 바뀐 것은 없습니다.')
   return user
 
 
 def install(root=ROOT, run=systemctl, owner='jetlink'):
   updater = root / 'updater'
   if not (root / 'current/tools/jetlink/hud.py').is_file() or not (updater / 'update_host.py').is_file():
-    raise SystemExit('This is not the expected Jetson; nothing was changed.')
+    raise SystemExit('당근 젯슨이 아닌 것 같습니다. 바뀐 것은 없습니다.')
   home = root / 'my-hud'
   home.mkdir(exist_ok=True)
   for name in ('launch.py', 'owner-public.pem', 'version.json'):
@@ -74,7 +74,7 @@ def install(root=ROOT, run=systemctl, owner='jetlink'):
   if run:
     subprocess.run(['/usr/bin/python3', str(updater / 'my_hud_hook.py')], check=True, timeout=30)
     run('restart', 'carrot-jetlink-hud')
-  print('IN: the HUD now starts through my-hud.')
+  print('넣었습니다.')
 
 
 def remove(root=ROOT, run=systemctl):
@@ -85,7 +85,7 @@ def remove(root=ROOT, run=systemctl):
     Path('/run/systemd/system/carrot-jetlink-hud.service.d/my-hud.conf').unlink(missing_ok=True)
     run('daemon-reload')
     run('restart', 'carrot-jetlink-hud')
-  print('OUT: everything as before.')
+  print('뺐습니다. 원래 화면입니다.')
 
 
 if __name__ == '__main__':
