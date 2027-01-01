@@ -54,7 +54,7 @@ done <<'FILES'
 83bdbc0ddf1ed8f228ef58db7e501af65b3abd95ea501f8b16050b2a7b8553c0 install.py
 44f674f35b56bd5dfff4b78ce522499589a07fc62c4d7b6276441db02b22b71a launch.py
 3cfacf54cc73c2b3d6d6e1fcd63b6438474cda541ca896a22f9ab96f80ee08cd owner-public.pem
-36d0b94aa88ca8e54db01a178dc2d716673478b904734565cb95d7511d303df8 version.json
+1f88edcc6830c6e78b758336d6e2ebd0651b8e48a9a837119177076e2756e141 version.json
 FILES
 
 rm -f "$work/open"
