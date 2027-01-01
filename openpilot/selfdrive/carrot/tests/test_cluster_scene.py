@@ -1206,3 +1206,71 @@ def test_usb_direction_uses_panel_edges_and_keeps_blindspot_priority(monkeypatch
   monkeypatch.setattr(usb, "time", SimpleNamespace(monotonic=lambda: 1.9))
   renderer._draw_side_warnings(replace(hazards, left_blindspot=True))
   assert seen == [(0, usb.GOLD, None)]
+
+
+@pytest.mark.parametrize("external, vehicle, active, nav, nav_color, kind, strength", [
+  (True, True, 2, "NAVI", (244, 172, 54), "Wi-Fi", 4),
+  (False, True, 1, "vNAVI", (255, 137, 213), "Wi-Fi", 0),
+  (True, False, 2, "NAVI", (244, 172, 54), "5G", 3),
+  (True, False, 2, "NAVI", (244, 172, 54), "LAN", 0),
+  (False, False, 0, "NAVI", (126, 123, 118), "OFF", 0),
+  (False, False, 0, "NAVI", (126, 123, 118), "?", 0),
+])
+def test_usb_link_colors(monkeypatch, external, vehicle, active, nav, nav_color, kind, strength):
+  import modern_usb as usb
+
+  renderer = usb.renderer_for(ClusterUiRenderer)()
+  labels, dots = {}, []
+  renderer._type = lambda text, x, y, size, color, **kwargs: labels.update({text: color})
+  monkeypatch.setattr(usb, "rl_color", lambda color: color)
+  monkeypatch.setattr(usb.rl, "draw_circle", lambda x, y, r, color: dots.append(color))
+  renderer._draw_links(_cluster_state(gps_fix=bool(active), external_nav_active=external, vehicle_navi_available=vehicle,
+                                      active_carrot=active, external_route_active=bool(active),
+                                      network_type=kind, network_strength=strength))
+  sky = (131, 214, 255) if active else usb.LINK_OFF
+  mint = (101, 225, 204) if active else usb.LINK_OFF
+  assert labels == {"GPS": sky, nav: nav_color, "ROUTE": mint,
+                    "APM" if active == 1 else "APN": mint, kind: sky}
+  assert dots == ([sky] * strength + [usb.LINK_OFF] * (5 - strength) if kind in ("Wi-Fi", "5G") else [])
+
+
+@pytest.mark.parametrize("temp, color", [
+  (74.9, (82, 242, 154)), (75, (199, 125, 255)), (89.9, (199, 125, 255)),
+  (90, (222, 72, 64)), (float("nan"), (126, 123, 118)), (None, None),
+])
+def test_usb_cpu_temperature_colors(temp, color):
+  import modern_usb as usb
+
+  renderer = usb.renderer_for(ClusterUiRenderer)()
+  renderer._usb_drive = True
+  renderer._draw_lfa_status_icon = lambda *args: None
+  renderer._draw_links = lambda state: None
+  renderer._eye_sample = lambda: None
+  renderer._draw_eyes = lambda sample: None
+  labels = {}
+  renderer._type = lambda text, x, y, size, color=usb.WHITE, **kwargs: labels.update({text.split()[0]: color})
+  renderer._draw_drive_status(_cluster_state(cpu_temp_c=temp))
+  assert labels.get("CPU") == color
+  renderer._draw_drive_status(_cluster_state(cpu_temp_c=61, cpu_temp_current=False))
+  assert labels["CPU"] == usb.LINK_OFF
+
+
+@pytest.mark.parametrize("turn", range(1, 9))
+def test_usb_turn_guide_fits_between_signal_and_tpms(monkeypatch, turn):
+  import modern_usb as usb
+
+  renderer = usb.renderer_for(ClusterUiRenderer)()
+  points, labels = [], []
+  renderer._type = lambda text, x, y, *args, **kwargs: labels.append((text, x, y))
+  renderer._draw_navi_round_line = lambda a, b, *args: points.extend((a, b))
+  monkeypatch.setattr(usb.rl, "draw_triangle", lambda a, b, c, color: points.extend((a, b, c)))
+  monkeypatch.setattr(usb.rl, "draw_ring", lambda center, *args: points.append(center))
+  renderer.is_metric = True
+  renderer._draw_turn_guide(turn, 1400)
+  assert labels[-1] == ("1.4 km", 1008, 288)
+  assert all(950 < p.x < 1070 and 145 < p.y < 260 for p in points)
+  if turn in (1, 2, 3, 4):
+    assert (points[-3].x < 1008) == (turn in (1, 3))
+  renderer.is_metric = False
+  renderer._draw_turn_guide(turn, 30)
+  assert labels[-1][0] == "98 ft"
